@@ -1,0 +1,4 @@
+# la configuracion y las claves locales no se suben
+programa/config.ini
+claves_locales.txt
+__pycache__/

@@ -1,0 +1,897 @@
+--------------
+SELECT CURRENT_USER() AS usuario_conectado
+--------------
+
++----------------------+
+| usuario_conectado    |
++----------------------+
+| app_tienda@localhost |
++----------------------+
+1 row in set
+
+--------------
+SHOW GRANTS
+--------------
+
++---------------------------------------------------------------------------+
+| Grants for app_tienda@localhost                                           |
++---------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `app_tienda`@`localhost`                            |
+| GRANT SELECT, EXECUTE ON `tienda_deportiva`.* TO `app_tienda`@`localhost` |
++---------------------------------------------------------------------------+
+2 rows in set
+
+--------------
+SELECT * FROM mysql.user
+--------------
+
+ERROR 1142 (42000) at line 21: SELECT command denied to user 'app_tienda'@'localhost' for table 'user'
+--------------
+CREATE DATABASE otra_base
+--------------
+
+ERROR 1044 (42000) at line 22: Access denied for user 'app_tienda'@'localhost' to database 'otra_base'
+--------------
+DROP TABLE ventas
+--------------
+
+ERROR 1142 (42000) at line 23: DROP command denied to user 'app_tienda'@'localhost' for table 'ventas'
+--------------
+DELETE FROM pagos
+--------------
+
+ERROR 1142 (42000) at line 24: DELETE command denied to user 'app_tienda'@'localhost' for table 'pagos'
+--------------
+CALL sp_agregar_categoria('Natacion')
+--------------
+
+Query OK, 1 row affected
+
+--------------
+SELECT * FROM categorias WHERE nombre = 'Natacion'
+--------------
+
++--------------+----------+--------+
+| id_categoria | nombre   | activo |
++--------------+----------+--------+
+|            6 | Natacion |      1 |
++--------------+----------+--------+
+1 row in set
+
+--------------
+CALL sp_agregar_categoria('Natacion')
+--------------
+
+ERROR 1644 (45000) at line 30: Ya existe una categoria con ese nombre
+--------------
+SELECT COUNT(*) AS veces_que_existe FROM categorias WHERE nombre = 'Natacion'
+--------------
+
++------------------+
+| veces_que_existe |
++------------------+
+|                1 |
++------------------+
+1 row in set
+
+--------------
+SET @cat = (SELECT id_categoria FROM categorias WHERE nombre = 'Natacion')
+--------------
+
+Query OK, 0 rows affected
+
+--------------
+CALL sp_agregar_articulo('Goggles de natacion', 'Goggles que no se empanan', @cat, 'Delfin', 180.00)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+SET @art = (SELECT id_articulo FROM articulos WHERE nombre = 'Goggles de natacion')
+--------------
+
+Query OK, 0 rows affected
+
+--------------
+CALL sp_agregar_variante(@art, 'Unica', 'Azul', NULL)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+SET @var_azul = (SELECT id_variante FROM variantes WHERE id_articulo = @art AND color = 'Azul')
+--------------
+
+Query OK, 0 rows affected
+
+--------------
+SELECT id_variante, articulo, talla, color, precio, precio_propio FROM vw_existencias WHERE id_articulo = @art
+--------------
+
++-------------+---------------------+-------+-------+--------+---------------+
+| id_variante | articulo            | talla | color | precio | precio_propio |
++-------------+---------------------+-------+-------+--------+---------------+
+|          16 | Goggles de natacion | Unica | Azul  | 180.00 |          NULL |
++-------------+---------------------+-------+-------+--------+---------------+
+1 row in set
+
+--------------
+CALL sp_editar_variante(@var_azul, 'Unica', 'Azul', 199.00, 1)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+SELECT id_variante, articulo, talla, color, precio, precio_propio FROM vw_existencias WHERE id_articulo = @art
+--------------
+
++-------------+---------------------+-------+-------+--------+---------------+
+| id_variante | articulo            | talla | color | precio | precio_propio |
++-------------+---------------------+-------+-------+--------+---------------+
+|          16 | Goggles de natacion | Unica | Azul  | 199.00 |        199.00 |
++-------------+---------------------+-------+-------+--------+---------------+
+1 row in set
+
+--------------
+SELECT COUNT(*) AS variantes_del_articulo FROM variantes WHERE id_articulo = @art
+--------------
+
++------------------------+
+| variantes_del_articulo |
++------------------------+
+|                      1 |
++------------------------+
+1 row in set
+
+--------------
+CALL sp_agregar_articulo('', 'sin nombre', 1, 'X', 100.00)
+--------------
+
+ERROR 1644 (45000) at line 47: El nombre del articulo es obligatorio
+--------------
+CALL sp_agregar_articulo('Gorra', 'precio negativo', 1, 'X', -50.00)
+--------------
+
+ERROR 1644 (45000) at line 48: El precio no puede ser negativo
+--------------
+SELECT COUNT(*) AS articulos_guardados FROM articulos WHERE nombre IN ('', 'Gorra')
+--------------
+
++---------------------+
+| articulos_guardados |
++---------------------+
+|                   0 |
++---------------------+
+1 row in set
+
+--------------
+CALL sp_agregar_variante(@art, 'Unica', 'Negro', 210.00)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+SET @var_negro = (SELECT id_variante FROM variantes WHERE id_articulo = @art AND color = 'Negro')
+--------------
+
+Query OK, 0 rows affected
+
+--------------
+SELECT id_variante, articulo, talla, color, precio, existencia FROM vw_existencias WHERE id_articulo = @art
+--------------
+
++-------------+---------------------+-------+-------+--------+------------+
+| id_variante | articulo            | talla | color | precio | existencia |
++-------------+---------------------+-------+-------+--------+------------+
+|          16 | Goggles de natacion | Unica | Azul  | 199.00 |          0 |
+|          17 | Goggles de natacion | Unica | Negro | 210.00 |          0 |
++-------------+---------------------+-------+-------+--------+------------+
+2 rows in set
+
+--------------
+CALL sp_agregar_variante(@art, 'Unica', 'Negro', NULL)
+--------------
+
+ERROR 1644 (45000) at line 56: Ese articulo ya tiene una variante con esa talla y color
+--------------
+SELECT existencia AS existencia_antes FROM variantes WHERE id_variante = @var_azul
+--------------
+
++------------------+
+| existencia_antes |
++------------------+
+|                0 |
++------------------+
+1 row in set
+
+--------------
+CALL sp_registrar_recepcion(@var_azul, 10, 'Prueba P07')
+--------------
+
+Query OK, 1 row affected
+
+--------------
+SELECT existencia AS existencia_despues FROM variantes WHERE id_variante = @var_azul
+--------------
+
++--------------------+
+| existencia_despues |
++--------------------+
+|                 10 |
++--------------------+
+1 row in set
+
+--------------
+SELECT * FROM vw_recepciones WHERE id_variante = @var_azul
+--------------
+
++--------------+---------------------+-------------+---------------------+-------+-------+----------+------------+
+| id_recepcion | fecha               | id_variante | articulo            | talla | color | cantidad | nota       |
++--------------+---------------------+-------------+---------------------+-------+-------+----------+------------+
+|           17 | 2026-12-03 08:57:28 |          16 | Goggles de natacion | Unica | Azul  |       10 | Prueba P07 |
++--------------+---------------------+-------------+---------------------+-------+-------+----------+------------+
+1 row in set
+
+--------------
+CALL sp_registrar_recepcion(@var_azul, 0, 'cantidad cero')
+--------------
+
+ERROR 1644 (45000) at line 66: La cantidad recibida debe ser mayor que cero
+--------------
+CALL sp_registrar_recepcion(@var_azul, -5, 'cantidad negativa')
+--------------
+
+ERROR 1644 (45000) at line 67: La cantidad recibida debe ser mayor que cero
+--------------
+CALL sp_editar_variante(@var_negro, 'Unica', 'Negro', 210.00, 0)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+CALL sp_registrar_recepcion(@var_negro, 5, 'variante desactivada')
+--------------
+
+ERROR 1644 (45000) at line 69: La variante no existe o esta desactivada
+--------------
+SELECT id_variante, color, existencia, activa FROM vw_existencias WHERE id_articulo = @art
+--------------
+
++-------------+-------+------------+--------+
+| id_variante | color | existencia | activa |
++-------------+-------+------------+--------+
+|          16 | Azul  |         10 | Si     |
+|          17 | Negro |          0 | No     |
++-------------+-------+------------+--------+
+2 rows in set
+
+--------------
+CALL sp_registrar_recepcion(3, 4, 'Prueba P09')
+--------------
+
+Query OK, 1 row affected
+
+--------------
+CALL sp_registrar_recepcion(4, 3, 'Prueba P09')
+--------------
+
+Query OK, 1 row affected
+
+--------------
+SELECT id_variante, articulo, talla, color, existencia FROM vw_existencias WHERE id_articulo = 1
+--------------
+
++-------------+--------------------+-------+-------+------------+
+| id_variante | articulo           | talla | color | existencia |
++-------------+--------------------+-------+-------+------------+
+|           1 | Camiseta de futbol | CH    | Rojo  |          5 |
+|           3 | Camiseta de futbol | G     | Rojo  |          6 |
+|           4 | Camiseta de futbol | M     | Azul  |          8 |
+|           2 | Camiseta de futbol | M     | Rojo  |         10 |
++-------------+--------------------+-------+-------+------------+
+4 rows in set
+
+--------------
+SELECT id_variante, existencia AS antes_de_la_venta FROM variantes WHERE id_variante IN (6, 11)
+--------------
+
++-------------+-------------------+
+| id_variante | antes_de_la_venta |
++-------------+-------------------+
+|           6 |                 4 |
+|          11 |                 4 |
++-------------+-------------------+
+2 rows in set
+
+--------------
+CALL sp_nueva_venta(@v10)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+CALL sp_agregar_a_venta(@v10, 6, 1)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+CALL sp_agregar_a_venta(@v10, 11, 2)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+SELECT id_venta, estado, articulo, talla, color, cantidad, precio_unitario, importe, total_venta
+FROM vw_detalle_ventas WHERE id_venta = @v10
+--------------
+
++----------+---------+---------------------+-------+---------+----------+-----------------+---------+-------------+
+| id_venta | estado  | articulo            | talla | color   | cantidad | precio_unitario | importe | total_venta |
++----------+---------+---------------------+-------+---------+----------+-----------------+---------+-------------+
+|        6 | CAPTURA | Tenis para correr   | 26    | Negro   |        1 |         1200.00 | 1200.00 |     2240.00 |
+|        6 | CAPTURA | Balon de basquetbol | Unica | Naranja |        2 |          520.00 | 1040.00 |     2240.00 |
++----------+---------+---------------------+-------+---------+----------+-----------------+---------+-------------+
+2 rows in set
+
+--------------
+SELECT id_variante, existencia AS sin_confirmar FROM variantes WHERE id_variante IN (6, 11)
+--------------
+
++-------------+---------------+
+| id_variante | sin_confirmar |
++-------------+---------------+
+|           6 |             4 |
+|          11 |             4 |
++-------------+---------------+
+2 rows in set
+
+--------------
+CALL sp_confirmar_venta(@v10)
+--------------
+
+Query OK, 0 rows affected
+
+--------------
+SELECT id_venta, estado, cobro, total FROM vw_ventas WHERE id_venta = @v10
+--------------
+
++----------+------------+--------------------+---------+
+| id_venta | estado     | cobro              | total   |
++----------+------------+--------------------+---------+
+|        6 | CONFIRMADA | Pendiente de cobro | 2240.00 |
++----------+------------+--------------------+---------+
+1 row in set
+
+--------------
+SELECT id_variante, existencia AS despues_de_confirmar FROM variantes WHERE id_variante IN (6, 11)
+--------------
+
++-------------+----------------------+
+| id_variante | despues_de_confirmar |
++-------------+----------------------+
+|           6 |                    3 |
+|          11 |                    2 |
++-------------+----------------------+
+2 rows in set
+
+--------------
+CALL sp_nueva_venta(@v12)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+CALL sp_agregar_a_venta(@v12, 10, 1)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+CALL sp_agregar_a_venta(@v12, 13, 5)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+SELECT id_variante, existencia AS antes FROM variantes WHERE id_variante IN (10, 13)
+--------------
+
++-------------+-------+
+| id_variante | antes |
++-------------+-------+
+|          10 |     6 |
+|          13 |     1 |
++-------------+-------+
+2 rows in set
+
+--------------
+CALL sp_confirmar_venta(@v12)
+--------------
+
+ERROR 1644 (45000) at line 100: No hay suficiente existencia de Guantes de gimnasio talla G color Negro (hay 1, se piden 5)
+--------------
+SELECT id_variante, existencia AS despues FROM variantes WHERE id_variante IN (10, 13)
+--------------
+
++-------------+---------+
+| id_variante | despues |
++-------------+---------+
+|          10 |       6 |
+|          13 |       1 |
++-------------+---------+
+2 rows in set
+
+--------------
+SELECT id_venta, estado FROM vw_ventas WHERE id_venta = @v12
+--------------
+
++----------+---------+
+| id_venta | estado  |
++----------+---------+
+|        7 | CAPTURA |
++----------+---------+
+1 row in set
+
+--------------
+CALL sp_editar_variante(2, 'M', 'Rojo', 399.00, 1)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+SELECT id_variante, articulo, talla, color, precio AS precio_nuevo_catalogo FROM vw_existencias WHERE id_variante = 2
+--------------
+
++-------------+--------------------+-------+-------+-----------------------+
+| id_variante | articulo           | talla | color | precio_nuevo_catalogo |
++-------------+--------------------+-------+-------+-----------------------+
+|           2 | Camiseta de futbol | M     | Rojo  |                399.00 |
++-------------+--------------------+-------+-------+-----------------------+
+1 row in set
+
+--------------
+SELECT id_venta, articulo, talla, color, cantidad, precio_unitario, importe, total_venta
+FROM vw_detalle_ventas WHERE id_venta = 1
+--------------
+
++----------+-----------------------+-------+--------+----------+-----------------+---------+-------------+
+| id_venta | articulo              | talla | color  | cantidad | precio_unitario | importe | total_venta |
++----------+-----------------------+-------+--------+----------+-----------------+---------+-------------+
+|        1 | Camiseta de futbol    | M     | Rojo   |        2 |          350.00 |  700.00 |     1150.00 |
+|        1 | Balon de futbol No. 5 | Unica | Blanco |        1 |          450.00 |  450.00 |     1150.00 |
++----------+-----------------------+-------+--------+----------+-----------------+---------+-------------+
+2 rows in set
+
+--------------
+CALL sp_agregar_a_venta(1, 3, 1)
+--------------
+
+ERROR 1644 (45000) at line 112: La venta ya esta confirmada, ya no se puede cambiar
+--------------
+CALL sp_nueva_venta(@v14)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+CALL sp_agregar_a_venta(@v14, @var_negro, 1)
+--------------
+
+ERROR 1644 (45000) at line 117: Ese articulo no existe o esta desactivado
+--------------
+CALL sp_agregar_a_venta(@v14, 1, 0)
+--------------
+
+ERROR 1644 (45000) at line 118: La cantidad debe ser mayor que cero
+--------------
+CALL sp_agregar_a_venta(@v14, 1, -1)
+--------------
+
+ERROR 1644 (45000) at line 119: La cantidad debe ser mayor que cero
+--------------
+CALL sp_confirmar_venta(@v14)
+--------------
+
+ERROR 1644 (45000) at line 120: No se puede confirmar una venta sin articulos
+--------------
+SELECT COUNT(*) AS articulos_en_la_venta FROM detalle_venta WHERE id_venta = @v14
+--------------
+
++-----------------------+
+| articulos_en_la_venta |
++-----------------------+
+|                     0 |
++-----------------------+
+1 row in set
+
+--------------
+SELECT id_variante, existencia FROM variantes WHERE id_variante = 1
+--------------
+
++-------------+------------+
+| id_variante | existencia |
++-------------+------------+
+|           1 |          5 |
++-------------+------------+
+1 row in set
+
+--------------
+SELECT * FROM vw_detalle_ventas WHERE id_venta = @v10
+--------------
+
++----------+---------------------+------------+-----------+-------------+---------------------+-------+---------+----------+-----------------+---------+-------------+
+| id_venta | fecha               | estado     | cobro     | id_variante | articulo            | talla | color   | cantidad | precio_unitario | importe | total_venta |
++----------+---------------------+------------+-----------+-------------+---------------------+-------+---------+----------+-----------------+---------+-------------+
+|        6 | 2026-12-03 08:57:28 | CONFIRMADA | Pendiente |           6 | Tenis para correr   | 26    | Negro   |        1 |         1200.00 | 1200.00 |     2240.00 |
+|        6 | 2026-12-03 08:57:28 | CONFIRMADA | Pendiente |          11 | Balon de basquetbol | Unica | Naranja |        2 |          520.00 | 1040.00 |     2240.00 |
++----------+---------------------+------------+-----------+-------------+---------------------+-------+---------+----------+-----------------+---------+-------------+
+2 rows in set
+
+--------------
+SELECT articulo, talla, color, precio, existencia, disponible FROM vw_existencias ORDER BY articulo, talla, color
+--------------
+
++-----------------------+-------+-----------+---------+------------+------------+
+| articulo              | talla | color     | precio  | existencia | disponible |
++-----------------------+-------+-----------+---------+------------+------------+
+| Balon de basquetbol   | Unica | Naranja   |  520.00 |          2 | Si         |
+| Balon de futbol No. 5 | Unica | Blanco    |  450.00 |          9 | Si         |
+| Camiseta de futbol    | CH    | Rojo      |  350.00 |          5 | Si         |
+| Camiseta de futbol    | G     | Rojo      |  350.00 |          6 | Si         |
+| Camiseta de futbol    | M     | Azul      |  350.00 |          8 | Si         |
+| Camiseta de futbol    | M     | Rojo      |  399.00 |         10 | Si         |
+| Goggles de natacion   | Unica | Azul      |  199.00 |         10 | Si         |
+| Goggles de natacion   | Unica | Negro     |  210.00 |          0 | No         |
+| Guantes de gimnasio   | G     | Negro     |  220.00 |          1 | Si         |
+| Guantes de gimnasio   | M     | Negro     |  220.00 |          5 | Si         |
+| Mochila deportiva     | Unica | Negro     |  600.00 |          5 | Si         |
+| Short deportivo       | G     | Gris      |  280.00 |          6 | Si         |
+| Short deportivo       | M     | Gris      |  280.00 |          6 | Si         |
+| Tenis para correr     | 26    | Negro     | 1200.00 |          3 | Si         |
+| Tenis para correr     | 27    | Negro     | 1200.00 |          4 | Si         |
+| Tenis para correr     | 28    | Blanco    | 1250.00 |          3 | Si         |
+| Termo 750 ml          | Unica | Sin color |  150.00 |         11 | Si         |
++-----------------------+-------+-----------+---------+------------+------------+
+17 rows in set
+
+--------------
+SELECT id_venta, total, cobro AS antes FROM vw_ventas WHERE id_venta = @v10
+--------------
+
++----------+---------+--------------------+
+| id_venta | total   | antes              |
++----------+---------+--------------------+
+|        6 | 2240.00 | Pendiente de cobro |
++----------+---------+--------------------+
+1 row in set
+
+--------------
+CALL sp_registrar_pago(@v10, 2240.00, 'Tarjeta')
+--------------
+
+Query OK, 0 rows affected
+
+--------------
+SELECT id_venta, total, cobro AS despues, metodo, importe_pagado FROM vw_ventas WHERE id_venta = @v10
+--------------
+
++----------+---------+---------+---------+----------------+
+| id_venta | total   | despues | metodo  | importe_pagado |
++----------+---------+---------+---------+----------------+
+|        6 | 2240.00 | Pagada  | Tarjeta |        2240.00 |
++----------+---------+---------+---------+----------------+
+1 row in set
+
+--------------
+SELECT COUNT(*) AS pagos_de_la_venta FROM pagos WHERE id_venta = @v10
+--------------
+
++-------------------+
+| pagos_de_la_venta |
++-------------------+
+|                 1 |
++-------------------+
+1 row in set
+
+--------------
+CALL sp_registrar_pago(9999, 100.00, 'Efectivo')
+--------------
+
+ERROR 1644 (45000) at line 136: No se puede pagar: la venta no existe
+--------------
+CALL sp_registrar_pago(4, 200.00, 'Efectivo')
+--------------
+
+ERROR 1644 (45000) at line 137: El importe debe ser exactamente el total de la venta: $220.00
+--------------
+CALL sp_registrar_pago(@v10, 2240.00, 'Efectivo')
+--------------
+
+ERROR 1644 (45000) at line 138: Esta venta ya tiene un pago registrado
+--------------
+CALL sp_registrar_pago(5, 600.00, 'Efectivo')
+--------------
+
+ERROR 1644 (45000) at line 139: Primero hay que confirmar la venta para poder pagarla
+--------------
+SELECT id_venta, COUNT(*) AS num_pagos FROM pagos GROUP BY id_venta
+--------------
+
++----------+-----------+
+| id_venta | num_pagos |
++----------+-----------+
+|        1 |         1 |
+|        2 |         1 |
+|        3 |         1 |
+|        6 |         1 |
++----------+-----------+
+4 rows in set
+
+--------------
+SELECT id_venta, estado, cobro FROM vw_ventas WHERE id_venta IN (4, 5)
+--------------
+
++----------+------------+--------------------+
+| id_venta | estado     | cobro              |
++----------+------------+--------------------+
+|        4 | CONFIRMADA | Pendiente de cobro |
+|        5 | CAPTURA    | En captura         |
++----------+------------+--------------------+
+2 rows in set
+
+--------------
+SELECT fn_total_venta(1) AS total_venta_1, fn_total_venta(2) AS total_venta_2,
+       fn_total_venta(@v10) AS total_venta_p10
+--------------
+
++---------------+---------------+-----------------+
+| total_venta_1 | total_venta_2 | total_venta_p10 |
++---------------+---------------+-----------------+
+|       1150.00 |       1480.00 |         2240.00 |
++---------------+---------------+-----------------+
+1 row in set
+
+--------------
+SELECT fn_ingresos_periodo(CURDATE() - INTERVAL 2 DAY, CURDATE() - INTERVAL 2 DAY) AS hace_2_dias,
+       fn_ingresos_periodo(CURDATE() - INTERVAL 1 DAY, CURDATE() - INTERVAL 1 DAY) AS ayer,
+       fn_ingresos_periodo(CURDATE(), CURDATE()) AS hoy,
+       fn_ingresos_periodo(CURDATE() - INTERVAL 2 DAY, CURDATE()) AS tres_dias
+--------------
+
++-------------+---------+---------+-----------+
+| hace_2_dias | ayer    | hoy     | tres_dias |
++-------------+---------+---------+-----------+
+|     1150.00 | 1480.00 | 2740.00 |   5370.00 |
++-------------+---------+---------+-----------+
+1 row in set
+
+--------------
+SELECT fn_ingresos_periodo('2020-01-01', '2020-01-31') AS enero_2020
+--------------
+
++------------+
+| enero_2020 |
++------------+
+|       0.00 |
++------------+
+1 row in set
+
+--------------
+SELECT * FROM vw_ingresos_por_dia ORDER BY dia
+--------------
+
++------------+-----------+----------+
+| dia        | num_pagos | ingresos |
++------------+-----------+----------+
+| 2026-12-01 |         1 |  1150.00 |
+| 2026-12-02 |         1 |  1480.00 |
+| 2026-12-03 |         2 |  2740.00 |
++------------+-----------+----------+
+3 rows in set
+
+--------------
+SELECT articulo, SUM(cantidad) AS piezas, SUM(importe) AS vendido
+FROM vw_articulos_vendidos
+WHERE fecha BETWEEN CURDATE() - INTERVAL 7 DAY AND CURDATE()
+GROUP BY articulo
+ORDER BY piezas DESC
+--------------
+
++-----------------------+--------+---------+
+| articulo              | piezas | vendido |
++-----------------------+--------+---------+
+| Camiseta de futbol    |      3 | 1050.00 |
+| Tenis para correr     |      2 | 2400.00 |
+| Balon de basquetbol   |      2 | 1040.00 |
+| Balon de futbol No. 5 |      1 |  450.00 |
+| Short deportivo       |      1 |  280.00 |
+| Termo 750 ml          |      1 |  150.00 |
+| Guantes de gimnasio   |      1 |  220.00 |
++-----------------------+--------+---------+
+7 rows in set
+
+--------------
+SELECT * FROM vw_reabastecer ORDER BY existencia
+--------------
+
++-------------+---------------------+-------+---------+------------+
+| id_variante | articulo            | talla | color   | existencia |
++-------------+---------------------+-------+---------+------------+
+|          13 | Guantes de gimnasio | G     | Negro   |          1 |
+|          11 | Balon de basquetbol | Unica | Naranja |          2 |
+|           6 | Tenis para correr   | 26    | Negro   |          3 |
+|           8 | Tenis para correr   | 28    | Blanco  |          3 |
++-------------+---------------------+-------+---------+------------+
+4 rows in set
+
+--------------
+CALL sp_editar_articulo(8, 'Termo 750 ml', 'Termo de plastico', 5, NULL, 150.00, 0)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+CALL sp_editar_categoria(@cat, 'Natacion', 0)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+CALL sp_nueva_venta(@v20)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+CALL sp_agregar_a_venta(@v20, 15, 1)
+--------------
+
+ERROR 1644 (45000) at line 169: Ese articulo no existe o esta desactivado
+--------------
+CALL sp_registrar_recepcion(15, 5, 'termo desactivado')
+--------------
+
+ERROR 1644 (45000) at line 170: La variante no existe o esta desactivada
+--------------
+CALL sp_registrar_recepcion(@var_azul, 5, 'categoria desactivada')
+--------------
+
+ERROR 1644 (45000) at line 171: La variante no existe o esta desactivada
+--------------
+SELECT * FROM vw_recepciones WHERE id_variante IN (15, @var_azul)
+--------------
+
++--------------+---------------------+-------------+---------------------+-------+-----------+----------+------------+
+| id_recepcion | fecha               | id_variante | articulo            | talla | color     | cantidad | nota       |
++--------------+---------------------+-------------+---------------------+-------+-----------+----------+------------+
+|           15 | 2026-11-28 08:57:20 |          15 | Termo 750 ml        | Unica | Sin color |       12 | NULL       |
+|           17 | 2026-12-03 08:57:28 |          16 | Goggles de natacion | Unica | Azul      |       10 | Prueba P07 |
++--------------+---------------------+-------------+---------------------+-------+-----------+----------+------------+
+2 rows in set
+
+--------------
+SELECT id_venta, articulo, cantidad, precio_unitario FROM vw_detalle_ventas WHERE id_variante = 15
+--------------
+
++----------+--------------+----------+-----------------+
+| id_venta | articulo     | cantidad | precio_unitario |
++----------+--------------+----------+-----------------+
+|        3 | Termo 750 ml |        1 |          150.00 |
++----------+--------------+----------+-----------------+
+1 row in set
+
+--------------
+CALL sp_nueva_venta(@v21)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+CALL sp_agregar_a_venta(@v21, 5, 1)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+CALL sp_agregar_a_venta(@v21, 3, 50)
+--------------
+
+Query OK, 1 row affected
+
+--------------
+SELECT id_variante, existencia AS antes FROM variantes WHERE id_variante IN (3, 5)
+--------------
+
++-------------+-------+
+| id_variante | antes |
++-------------+-------+
+|           3 |     6 |
+|           5 |     9 |
++-------------+-------+
+2 rows in set
+
+--------------
+CALL sp_confirmar_venta(@v21)
+--------------
+
+ERROR 1644 (45000) at line 183: No hay suficiente existencia de Camiseta de futbol talla G color Rojo (hay 6, se piden 50)
+--------------
+SELECT id_variante, existencia AS despues FROM variantes WHERE id_variante IN (3, 5)
+--------------
+
++-------------+---------+
+| id_variante | despues |
++-------------+---------+
+|           3 |       6 |
+|           5 |       9 |
++-------------+---------+
+2 rows in set
+
+--------------
+CALL sp_registrar_pago(4, 999.00, 'Efectivo')
+--------------
+
+ERROR 1644 (45000) at line 187: El importe debe ser exactamente el total de la venta: $220.00
+--------------
+SELECT COUNT(*) AS pagos_venta_4 FROM pagos WHERE id_venta = 4
+--------------
+
++---------------+
+| pagos_venta_4 |
++---------------+
+|             0 |
++---------------+
+1 row in set
+
+--------------
+SELECT id_venta, cobro FROM vw_ventas WHERE id_venta = 4
+--------------
+
++----------+--------------------+
+| id_venta | cobro              |
++----------+--------------------+
+|        4 | Pendiente de cobro |
++----------+--------------------+
+1 row in set
+
+--------------
+CALL sp_agregar_categoria('Yoga''); DROP TABLE ventas; --')
+--------------
+
+Query OK, 1 row affected
+
+--------------
+SELECT id_categoria, nombre FROM categorias WHERE nombre LIKE '%DROP%'
+--------------
+
++--------------+-------------------------------+
+| id_categoria | nombre                        |
++--------------+-------------------------------+
+|            7 | Yoga'); DROP TABLE ventas; -- |
++--------------+-------------------------------+
+1 row in set
+
+--------------
+SELECT COUNT(*) AS ventas_que_siguen FROM ventas
+--------------
+
++-------------------+
+| ventas_que_siguen |
++-------------------+
+|                10 |
++-------------------+
+1 row in set
+
+--------------
+SELECT 'Fin de las pruebas' AS mensaje
+--------------
+
++--------------------+
+| mensaje            |
++--------------------+
+| Fin de las pruebas |
++--------------------+
+1 row in set
+
+Bye
